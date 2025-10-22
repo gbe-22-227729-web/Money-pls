@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>할머니와 동생 클리커 게임</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            text-align: center;
+            /* 집 배경색: 살색(베이지)과 갈색을 섞은 그라데이션 */
+            background: linear-gradient(to bottom right, #f5f5dc, #8b4513); /* Beige to SaddleBrown */
+            background-attachment: fixed; /* 스크롤해도 배경 고정 */
+            padding: 20px;
+            color: #333;
+            margin: 0;
+            overflow-x: hidden;
+        }
+        #game-container {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: rgba(255, 255, 255, 0.9); /* 반투명 흰색 배경 */
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+            border: 3px solid #6a1b9a;
+        }
+        h1 { color: #6a1b9a; }
+        #money-display {
+            font-size: 2.5em;
+            margin: 10px 0 20px;
+            color: #2e7d32; /* 돈 색상 */
+            font-weight: bold;
+        }
+        /* 주 수입원 (클릭 텍스트) */
+        #main-click-area {
+            font-size: 5em;
+            cursor: pointer;
+            display: inline-block;
+            transition: transform 0.1s;
+        }
+        #main-click-area:active {
+            transform: scale(0.95) rotate(5deg);
+        }
+        /* 동생 텍스트 */
+        #sibling-click-area {
+            font-size: 5em;
+            cursor: pointer;
+            display: none; /* 초기에는 숨김 */
+            margin-left: 10px;
+            color: #ff9800;
+            transition: transform 0.1s;
+        }
+        #sibling-click-area:active {
+            transform: scale(0.95);
+        }
+        .section-title {
+            color: #4a148c;
+            margin-top: 25px;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 5px;
+        }
+        .upgrade-section {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .upgrade-button {
+            padding: 10px;
+            font-size: 1em;
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+            transition: background-color 0.3s;
+            font-weight: bold;
+            color: white;
+        }
+        /* 할머니 관련 버튼 */
+        #grandma-touch-button {
+            background-color: #e91e63;
+        }
+        #grandma-touch-button:disabled {
+            background-color: #f48fb1;
+            cursor: not-allowed;
+        }
+        #grandma-upgrade-button {
+            background-color: #c2185b;
+        }
+        /* 동생 관련 버튼 */
+        #sibling-summon-button {
+            background-color: #03a9f4;
+        }
+        #sibling-summon-button:disabled {
+            background-color: #81d4fa;
+            cursor: not-allowed;
+        }
+        #sibling-upgrade-button {
+            background-color: #0288d1;
+        }
+        /* 레벨업/가격 버튼 */
+        #main-level-up-button {
+            background-color: #4CAF50;
+        }
+        /* 해골 팝업 스타일 */
+        #skull-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7); /* 어둡게 흐리게 */
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: opacity 0.5s;
+        }
+        #skull-text {
+            font-size: 15vw; /* 화면 크기에 비례하여 크게 */
+            color: white;
+            opacity: 0;
+            animation: skullFade 1.5s forwards;
+        }
+        @keyframes skullFade {
+            to { opacity: 1; }
+        }
+        /* 기타 정보 */
+        .info-text {
+            font-size: 0.9em;
+            color: #777;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body onload="loadGame()">
+
+    <div id="game-container">
+        <h1>🏡 할머니와 동생 클리커</h1>
+        <div id="money-display">잔액: <span id="money-count">0</span>원</div>
+        
+        <div id="click-area-wrapper">
+            <span id="main-click-area" onclick="clickMoney(1)">🤑</span>
+            <span id="sibling-click-area" onclick="clickMoney(3)">😁</span>
+        </div>
+        <div class="info-text">클릭당: <span id="click-per-tap">10,000</span>원</div>
+        
+
+        <h2 class="section-title">주 수입 레벨업 (레벨: <span id="main-level">1</span>)</h2>
+        <button id="main-level-up-button" class="upgrade-button" onclick="upgradeMainClick()">
+            레벨업 (비용: <span id="main-cost">50,000</span>원)
+        </button>
+
+        <h2 class="section-title">👵 할머니 보너스 (레벨: <span id="grandma-level">1</span>)</h2>
+        <button id="grandma-touch-button" class="upgrade-button" onclick="triggerGrandmaBonus()">
+            할머니에게 절하기 (보상: 50,000원)
+            <br>
+            <span id="grandma-cooldown-text">쿨타임: 60초</span>
+        </button>
+        <button id="grandma-upgrade-button" class="upgrade-button" onclick="upgradeGrandma()">
+            쿨타임 감소 레벨업 (비용: <span id="grandma-cost">100,000</span>원)
+        </button>
+
+        <h2 class="section-title">😁 동생 소환 (레벨: <span id="sibling-level">1</span>)</h2>
+        <button id="sibling-summon-button" class="upgrade-button" onclick="summonSibling()">
+            동생 소환 (1분 3배 수익)
+            <br>
+            <span id="sibling-cost-text">비용: 100,000원</span> | 남은 시간: <span id="sibling-timer">0</span>초
+        </button>
+        <button id="sibling-upgrade-button" class="upgrade-button" onclick="upgradeSibling()">
+            소환 비용 감소 레벨업 (비용: 50,000원)
+        </button>
+
+        <div class="info-text" id="save-status"></div>
+    </div>
+    
+    <div id="skull-overlay">
+        <div id="skull-text">☠️</div>
+    </div>
+
+    <script>
+        // --- 1. 변수 설정 ---
+        let money = 0;              // 현재 돈
+        
+        // 메인 클릭 레벨 (🤑)
+        let mainLevel = 1;
+        let mainBaseProfit = 10000;
+        let mainProfit = mainBaseProfit;
+        let mainCost = 50000;
+
+        // 할머니 보너스 레벨 (👵)
+        let grandmaLevel = 1;
+        let grandmaBaseCooldown = 60; // 60초 (1분)
+        let grandmaCooldown = grandmaBaseCooldown;
+        let grandmaBonus = 50000;
+        let grandmaCost = 100000;
+        let lastGrandmaTime = 0; // 마지막 사용 시간 (UNIX Timestamp)
+
+        // 동생 소환 레벨 (😁)
+        let siblingLevel = 1;
+        let siblingDuration = 60; // 60초 (1분)
+        let siblingCost = 100000;
+        let siblingActiveUntil = 0; // 동생 활성화 종료 시간 (UNIX Timestamp)
+
+        // --- 2. 유틸리티 함수 ---
+
+        function updateDisplay() {
+            // 돈 표시
+            document.getElementById('money-count').innerText = money.toLocaleString();
+            
+            // 메인 수입 및 비용 표시
+            mainProfit = mainBaseProfit + (mainLevel - 1) * 10000;
+            document.getElementById('main-level').innerText = mainLevel;
+            document.getElementById('main-cost').innerText = mainCost.toLocaleString();
+            document.getElementById('click-per-tap').innerText = mainProfit.toLocaleString();
+
+            // 할머니 표시
+            document.getElementById('grandma-level').innerText = grandmaLevel;
+            document.getElementById('grandma-cost').innerText = grandmaCost.toLocaleString();
+            
+            // 동생 표시
+            document.getElementById('sibling-level').innerText = siblingLevel;
+            document.getElementById('sibling-cost-text').innerText = siblingCost.toLocaleString() + '원';
+
+            // 버튼 활성화/비활성화
+            document.getElementById('main-level-up-button').disabled = money < mainCost;
+            document.getElementById('grandma-upgrade-button').disabled = money < grandmaCost;
+            document.getElementById('sibling-summon-button').disabled = money < siblingCost;
+            document.getElementById('sibling-upgrade-button').disabled = money < 50000;
+        }
+
+        // --- 3. 핵심 게임 로직 ---
+
+        // 돈 클릭 함수 (type: 1이면 메인, 3이면 동생 활성화)
+        function clickMoney(multiplier) {
+            let profit = mainProfit * (multiplier || 1);
+
+            // 동생 활성화 여부 확인 및 최종 수익 계산
+            const now = Date.now();
+            if (siblingActiveUntil > now) {
+                // 동생이 활성화되어 있으면 🤑 클릭은 3배 수익을 냄
+                if (multiplier === 1) {
+                    profit *= 3; 
+                }
+            }
+            
+            money += profit;
+            
+            // 🤑 텍스트 클릭 시 절하는 효과 (CSS transition을 이용한 간단한 방법)
+            const mainArea = document.getElementById('main-click-area');
+            mainArea.style.transform = 'scale(0.9) rotate(5deg)';
+            setTimeout(() => {
+                mainArea.style.transform = 'scale(1) rotate(0deg)';
+            }, 100);
+
+            updateDisplay();
+        }
+
+        // 메인 수입 레벨업
+        function upgradeMainClick() {
+            if (money >= mainCost) {
+                money -= mainCost;
+                mainLevel += 1;
+                // 레벨업 비용은 10000원씩 상승
+                mainCost += 10000; 
+                updateDisplay();
+            } else {
+                alert('잔액이 부족합니다!');
+            }
+        }
+
+        // 할머니 보너스
+        function triggerGrandmaBonus() {
+            const now = Date.now();
+            const elapsedTime = (now - lastGrandmaTime) / 1000; // 초 단위 경과 시간
+            
+            if (elapsedTime >= grandmaCooldown) {
+                // 해골 팝업 및 보상 지급
+                showSkullOverlay(grandmaBonus);
+                
+                lastGrandmaTime = now;
+                updateDisplay(); 
+                
+            } else {
+                alert('아직 쿨타임이 ' + (grandmaCooldown - elapsedTime).toFixed(0) + '초 남았습니다.');
+            }
+        }
+
+        // 할머니 레벨업
+        function upgradeGrandma() {
+            if (money >= grandmaCost) {
+                money -= grandmaCost;
+                grandmaLevel += 1;
+                // 쿨타임 5초 감소
+                grandmaCooldown = Math.max(5, grandmaCooldown - 5); 
+                // 레벨업 비용 100000원 유지
+                
+                updateDisplay();
+            } else {
+                alert('잔액이 부족합니다!');
+            }
+        }
+
+        // 동생 소환
+        function summonSibling() {
+            if (money >= siblingCost) {
+                money -= siblingCost;
+                
+                const now = Date.now();
+                siblingActiveUntil = now + (siblingDuration * 1000); // 1분 후 종료
+
+                document.getElementById('sibling-click-area').style.display = 'inline-block';
+                
+                updateDisplay();
+            } else {
+                alert('잔액이 부족합니다!');
+            }
+        }
+        
+        // 동생 레벨업
+        function upgradeSibling() {
+            const upgradeCost = 50000;
+            if (money >= upgradeCost) {
+                money -= upgradeCost;
+                siblingLevel += 1;
+                // 소환 비용 10000원씩 감소
+                siblingCost = Math.max(10000, siblingCost - 10000); 
+
+                updateDisplay();
+            } else {
+                alert('잔액이 부족합니다!');
+            }
+        }
+
+        // 해골 팝업 기능
+        function showSkullOverlay(reward) {
+            const overlay = document.getElementById('skull-overlay');
+            const skullText = document.getElementById('skull-text');
+
+            overlay.style.opacity = 0;
+            overlay.style.display = 'flex';
+            skullText.style.opacity = 0;
+
+            setTimeout(() => {
+                overlay.style.opacity = 1;
+                skullText.style.animation = 'skullFade 1.5s forwards'; 
+            }, 10);
+            
+            // 1.5초 후 팝업 제거 및 보상 지급
+            setTimeout(() => {
+                money += reward;
+                updateDisplay();
+                
+                overlay.style.opacity = 0;
+                setTimeout(() => {
+                    overlay.style.display = 'none';
+                }, 500);
+            }, 1500);
+        }
+
+        // --- 4. 자동 실행 및 세이브/로드 ---
+
+        // 게임 저장 (localStorage 사용)
+        function saveGame() {
+            const gameData = {
+                money: money,
+                mainLevel: mainLevel,
+                mainCost: mainCost,
+                grandmaLevel: grandmaLevel,
+                grandmaCooldown: grandmaCooldown,
+                lastGrandmaTime: lastGrandmaTime,
+                grandmaCost: grandmaCost,
+                siblingLevel: siblingLevel,
+                siblingCost: siblingCost,
+                siblingActiveUntil: siblingActiveUntil
+            };
+            localStorage.setItem('grandmaClickerSave', JSON.stringify(gameData));
+            
+            const statusElement = document.getElementById('save-status');
+            statusElement.innerText = `게임이 ${new Date().toLocaleTimeString()}에 자동 저장되었습니다.`;
+        }
+
+        // 게임 불러오기
+        function loadGame() {
+            const savedData = localStorage.getItem('grandmaClickerSave');
+
+            if (savedData) {
+                const gameData = JSON.parse(savedData);
+                
+                money = gameData.money || 0;
+                mainLevel = gameData.mainLevel || 1;
+                mainCost = gameData.mainCost || 50000;
+                grandmaLevel = gameData.grandmaLevel || 1;
+                grandmaCooldown = gameData.grandmaCooldown || 60;
+                lastGrandmaTime = gameData.lastGrandmaTime || 0;
+                grandmaCost = gameData.grandmaCost || 100000;
+                siblingLevel = gameData.siblingLevel || 1;
+                siblingCost = gameData.siblingCost || 100000;
+                siblingActiveUntil = gameData.siblingActiveUntil || 0;
+                
+                document.getElementById('save-status').innerText = '저장된 게임을 불러왔습니다.';
+            } else {
+                 document.getElementById('save-status').innerText = '새 게임을 시작합니다.';
+            }
+
+            updateDisplay();
+        }
+        
+        // 10초마다 자동 저장
+        setInterval(saveGame, 10000); 
+
+        // 500ms마다 UI 업데이트 (쿨타임, 동생 타이머 관리)
+        setInterval(function() {
+            const now = Date.now();
+
+            // 1. 할머니 쿨타임 관리
+            const elapsed = (now - lastGrandmaTime) / 1000;
+            const remaining = Math.max(0, grandmaCooldown - elapsed);
+            
+            const grandmaButton = document.getElementById('grandma-touch-button');
+            const grandmaCooldownText = document.getElementById('grandma-cooldown-text');
+            
+            if (remaining > 0) {
+                grandmaButton.disabled = true;
+                grandmaCooldownText.innerText = `쿨타임: ${remaining.toFixed(0)}초`;
+            } else {
+                grandmaButton.disabled = false;
+                grandmaCooldownText.innerText = `쿨타임 완료!`;
+            }
+
+            // 2. 동생 타이머 관리
+            const siblingArea = document.getElementById('sibling-click-area');
+            const siblingTimer = document.getElementById('sibling-timer');
+
+            if (siblingActiveUntil > now) {
+                const activeRemaining = Math.max(0, (siblingActiveUntil - now) / 1000);
+                siblingArea.style.display = 'inline-block';
+                siblingTimer.innerText = activeRemaining.toFixed(0) + '초';
+            } else {
+                siblingActiveUntil = 0; // 혹시 모를 오류 방지
+                siblingArea.style.display = 'none';
+                siblingTimer.innerText = '0초';
+            }
+
+            // 돈 표시 및 버튼 상태 업데이트는 쿨타임과는 별개로 필요 시 실행
+            updateDisplay();
+        }, 500); 
+    </script>
+
+</body>
+</html>
